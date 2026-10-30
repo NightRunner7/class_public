@@ -3,7 +3,7 @@
 Build `classy` for this branch first. Fluid-approximation work, the energy-conservation audit and
 superseded studies are in [`_archive/`](_archive/README.md), with a one-line finding for each.
 
-Each notebook starts with its question and its result. Shared code lives in `accdm_nb.py`: model
+Each notebook starts with its question and settings; the results are in the project's `docs/log/`. Shared code lives in `accdm_nb.py`: model
 inputs, CLASS runs with a disk cache (`NN_cache.pkl`, git-ignored; a notebook recomputes what is
 missing), the approximate Δχ², the strategy-5 grid in Python, and chain reading. The studies pin the
 settings they were run with (e.g. `acc_de_sink = no`, `accdm_q_log_share = 1` before those became
@@ -56,7 +56,9 @@ pytest --nbmake notebooks_test/0[1-4]_test_*.ipynb
 | 20 | integration tolerance → keep 1e-5: Δχ² ≤ 10⁻³; 1e-4 saves ≤ 11% CPU for up to 0.016 at 10¹¹ GeV |
 | 21 | daughter `accdm_l_max` across masses (runs on kruk, `cluster_scripts/gen_nb21_cache.py`) → pending |
 | 22 | κ and a_t over a_t ≥ 10⁻² (kruk, `cluster_scripts/gen_nb22_cache.py`) → κ ≳ 4 acts only via z₅₀; f̃₄ from 0.5× the chains' (10¹²–10¹³, a_t 0.01–0.03) to unconstrained (late; f̃ < 1/(1 + a_t^κ) caps a_t = 1 at 0.5); the box stops at 10⁻² because 201 daughter bins fake Δχ² ≈ 4 below it at ≥ 10¹⁵ GeV |
+| 23 | leaving recombination alone → cut Q = f̃η[F(a*) + ∫(a*/a)³dF] < 1.5·10⁻³ (`recombination_q`): collapses CLASS (0.04 dex), set by the DE sink at warm masses; removes nothing from the 4-param scan, unlike a fixed (κ, a_t) cut |
 | 24 | daughter bins at early transitions (kruk, `cluster_scripts/gen_nb24_cache.py`) → 201 bins fine at a_t ≥ 10⁻², 401 at 3·10⁻³, 801 at 10⁻³; rule N = 201·max(1, 10⁻²/a_t)^0.6; κ 12.1 vs 20 agree to 1% at 1601 bins |
+| 25 | fast transitions from the nb22 cache (no new runs) → at a_t 0.01–0.3, κ 8–20 moves f̃₄ by −0.8…+2.2% and κ 4 by −3.6…+9.3% against 12.1; at 10¹⁴ GeV, f̃ 0.05 Δχ²(κ 4 vs 12.1) = 0.011 against 7.6 signal; not at a_t = 1 (κ moves z₅₀); real Planck+DESI likelihoods at the limit (kruk 7923414) agree: κ 19.95 ≤ 0.7% of Δχ², κ 4 loosens by ~2–8% |
 
 ## Old numbers
 
