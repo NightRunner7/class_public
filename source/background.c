@@ -3159,7 +3159,7 @@ int background_derivs(
     rho_M += pvecback[pba->index_bg_rho_acc_cdm];
     rho_d = pvecback[pba->index_bg_rho_ncdm1+pba->N_ncdm-1];
     p_d = pvecback[pba->index_bg_p_ncdm1+pba->N_ncdm-1];
-    if (rho_d > 0.) {
+    if (rho_d != 0.) {   /* != 0: rho_d < 0 when f_acc < 0 */
       k_pivot = pba->accdm_growth_k * pba->h;
       x2 = k_pivot*k_pivot * (p_d/rho_d) / (1.5*a*a*rho_M);
       rho_M += (rho_d - 3.*p_d)/(1.+x2);
@@ -3347,7 +3347,8 @@ int background_check_ca2_ncdm(
     p_acc_wdm = pvecback[pba->index_bg_p_ncdm1 + idx_last_ncdm];
     pseudo_p_acc_wdm = pvecback[pba->index_bg_pseudo_p_ncdm1 + idx_last_ncdm];
 
-    if (rho_acc_wdm <= 0. || H <= 0. || p_acc_wdm <= 0.) continue;
+    /* tested on p/rho, not on signs: with f_acc < 0 rho and p are both negative */
+    if (rho_acc_wdm == 0. || H <= 0. || p_acc_wdm/rho_acc_wdm <= 0.) continue;
 
     w_ncdm = p_acc_wdm / rho_acc_wdm;
     ratio_rho = rho_acc_cdm / rho_acc_wdm;

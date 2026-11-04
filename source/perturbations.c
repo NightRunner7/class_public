@@ -3964,8 +3964,9 @@ static double perturbations_acc_stiff_ratio(struct background * pba,
   n_acc       = pba->N_ncdm-1;
   rho_ncdm_bg = ppw->pvecback[pba->index_bg_rho_ncdm1 + n_acc];
   p_ncdm_bg   = ppw->pvecback[pba->index_bg_p_ncdm1 + n_acc];
-  /* daughter unborn or degenerate pressure -> treat as still stiff */
-  if (rho_ncdm_bg <= 0. || p_ncdm_bg <= 0.) return 1.e300;
+  /* daughter unborn or degenerate pressure -> treat as still stiff.
+     Tested on p/rho, not on signs: with f_acc < 0 rho and p are both negative. */
+  if (rho_ncdm_bg == 0. || p_ncdm_bg/rho_ncdm_bg <= 0.) return 1.e300;
   w_ncdm = p_ncdm_bg/rho_ncdm_bg;
   if (1.0 + w_ncdm <= 0.) return 1.e300;       /* guard 1/(1+w) below */
 
@@ -6609,7 +6610,7 @@ int perturbations_approximations(
       if (pba->has_acc == _TRUE_) {
         double rho_acc_cdm_bg = ppw->pvecback[pba->index_bg_rho_acc_cdm];
         double rho_accDM_bg   = ppw->pvecback[pba->index_bg_rho_ncdm1 + pba->N_ncdm-1];
-        if (rho_acc_cdm_bg > 0. &&
+        if (rho_acc_cdm_bg != 0. &&   /* != 0: rho_acc_cdm < 0 when f_acc < 0 */
             rho_accDM_bg/rho_acc_cdm_bg < ppr->ncdm_fluid_trigger_rho_accDM_over_rho_dcdm) {
           accDM_ready = _FALSE_;
         }

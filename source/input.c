@@ -2369,6 +2369,12 @@ int input_read_parameters_general(struct file_content * pfc,
  * or as 'f_tilde' = f_acc/(1+f_acc) (accDM share of the dark matter today,
  * suited to a flat prior on [0,1)). Returns f_acc in both cases.
  *
+ * Negative values are rejected unless 'accdm_allow_negative_f = yes'. Then
+ * f_acc > -1 (equivalently f_tilde < 1) is accepted: every accDM density is
+ * linear in f_acc, so f_acc < 0 continues the model through f_acc = 0 with
+ * negative parent, daughter and DE-sink densities. f_acc = -1 is excluded
+ * because omega_dm_tot and f_tilde divide by 1+f_acc.
+ *
  * @param pfc     Input: pointer to local structure
  * @param f_acc   Output: f_acc (left untouched if neither is given)
  * @param flag    Output: _TRUE_ if 'f_acc' or 'f_tilde' was given
@@ -2394,18 +2400,36 @@ int input_read_f_acc(struct file_content * pfc,
              errmsg,
              "You can only enter one of 'f_acc' or 'f_tilde'.");
 
+  int allow_negative = _FALSE_;
+  class_read_flag("accdm_allow_negative_f",allow_negative);
+
   *flag = (flag1 == _TRUE_) || (flag2 == _TRUE_);
   if (flag1 == _TRUE_){
-    class_test(param1 < 0.,
-               errmsg,
-               "'f_acc' must be >= 0, got %g.", param1);
+    if (allow_negative == _TRUE_) {
+      class_test(param1 <= -1.,
+                 errmsg,
+                 "'f_acc' must be > -1 with 'accdm_allow_negative_f = yes', got %g.", param1);
+    }
+    else {
+      class_test(param1 < 0.,
+                 errmsg,
+                 "'f_acc' must be >= 0, got %g (set 'accdm_allow_negative_f = yes' to allow -1 < f_acc < 0).", param1);
+    }
     *f_acc = param1;
   }
   if (flag2 == _TRUE_){
-    /* f_tilde = 1 would leave no stable cdm for the parent to be a fraction of */
-    class_test((param2 < 0.) || (param2 >= 1.),
-               errmsg,
-               "'f_tilde' must be in [0,1), got %g.", param2);
+    /* f_tilde = 1 would leave no stable cdm for the parent to be a fraction of;
+       f_tilde -> -inf is f_acc -> -1 */
+    if (allow_negative == _TRUE_) {
+      class_test(param2 >= 1.,
+                 errmsg,
+                 "'f_tilde' must be < 1 with 'accdm_allow_negative_f = yes', got %g.", param2);
+    }
+    else {
+      class_test((param2 < 0.) || (param2 >= 1.),
+                 errmsg,
+                 "'f_tilde' must be in [0,1), got %g (set 'accdm_allow_negative_f = yes' to allow f_tilde < 0).", param2);
+    }
     *f_acc = param2/(1.-param2);
   }
 
@@ -2723,7 +2747,7 @@ int input_read_parameters_species(struct file_content * pfc,
 
   /* accDM is on when m_acc_in_GeV (or log10m_acc_in_GeV) is given; f_acc = 0 then leaves the daughter
      slot empty. Omega_ini_dcdm alone means standard decaying CDM (section 7.1). */
-  if ((flag4 == _TRUE_) || (flag3 == _TRUE_ && param3 > 0.)) {
+  if ((flag4 == _TRUE_) || (flag3 == _TRUE_ && param3 != 0.)) {
     /* the parent density is f_acc*Omega_cdm; Omega_ini_dcdm is not an accDM input */
     class_test(pba->Omega_ini_dcdm > 0.,
                errmsg,
@@ -3190,7 +3214,7 @@ int input_read_parameters_species(struct file_content * pfc,
                      "'accdm_q_schedule_q_sizes' entries must be >= 2.");
 
         /* daughter fraction driving the schedule */
-        double daughter_fraction_for_schedule = pba->f_acc;
+        double daughter_fraction_for_schedule = fabs(pba->f_acc);
 
         int daughter_q_size_scheduled = schedule_q_sizes[number_of_sizes-1];
         if (daughter_fraction_for_schedule >= 0.) {
@@ -3290,7 +3314,10 @@ int input_read_parameters_species(struct file_content * pfc,
     }
 
   }
-  class_test(pba->Omega0_ncdm_tot<0,errmsg,"You cannot set the NCDM density to negative values.");
+  /* the accDM daughter is negative when f_acc < 0 (accdm_allow_negative_f); the check covers the other species */
+  class_test(pba->Omega0_ncdm_tot
+             - (((pba->has_acc == _TRUE_) && (pba->N_ncdm > 0)) ? pba->Omega0_ncdm[pba->N_ncdm-1] : 0.) < 0,
+             errmsg,"You cannot set the NCDM density to negative values.");
   if (has_m_budget == _TRUE_) {
       double Omega0_ncdm_no_acc = pba->Omega0_ncdm_tot;
       if (pba->has_acc == _TRUE_ && pba->N_ncdm > 0) { // If accDM is active, we need to exclude its contribution from the matter budget, as the user will have provided its density directly through Omega_acc_cdm or omega_acc_cdm
