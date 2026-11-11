@@ -59,6 +59,7 @@ pytest --nbmake notebooks_test/0[1-4]_test_*.ipynb
 | 23 | leaving recombination alone → cut Q = f̃η[F(a*) + ∫(a*/a)³dF] < 1.5·10⁻³ (`recombination_q`): collapses CLASS (0.04 dex), set by the DE sink at warm masses; removes nothing from the 4-param scan, unlike a fixed (κ, a_t) cut |
 | 24 | daughter bins at early transitions (kruk, `cluster_scripts/gen_nb24_cache.py`) → 201 bins fine at a_t ≥ 10⁻², 401 at 3·10⁻³, 801 at 10⁻³; rule N = 201·max(1, 10⁻²/a_t)^0.6; κ 12.1 vs 20 agree to 1% at 1601 bins |
 | 25 | fast transitions from the nb22 cache (no new runs) → at a_t 0.01–0.3, κ 8–20 moves f̃₄ by −0.8…+2.2% and κ 4 by −3.6…+9.3% against 12.1; at 10¹⁴ GeV, f̃ 0.05 Δχ²(κ 4 vs 12.1) = 0.011 against 7.6 signal; not at a_t = 1 (κ moves z₅₀); real Planck+DESI likelihoods at the limit (kruk 7923414) agree: κ 19.95 ≤ 0.7% of Δχ², κ 4 loosens by ~2–8% |
+| 30 | m_acc at fixed `eta_acc` (10¹¹–10¹⁸ GeV, η = 1, 10⁻², 10⁻⁴) → no dependence beyond roundoff (Δχ² ≤ 1.5·10⁻¹¹, ΔP_cb ≤ 1.1·10⁻⁹, ΔΩ_acc ≤ 10⁻¹⁵); the model depends on m only through η |
 
 ## Old numbers
 
