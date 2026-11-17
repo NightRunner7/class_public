@@ -45,6 +45,16 @@ qsub -t 0-107 -l mem=4gb,walltime=12:00:00 -N nb22-ladder \
 rsync -av kruk:Workplace/class_accDM_refactor/notebooks_test/accDM_scans/nb22_cache/ notebooks_test/accDM_scans/nb22_cache/
 ```
 
+Section 2 extension (2026-11-17, `EXT_POINTS`, tags `ext_`, 360 jobs): a_t 0.001–0.005 with scaled daughter
+bins (`EARLY_BINS`, ext indices 0–143) and a_t 0.1–0.75 with 201 bins (144–359):
+
+```
+qsub -t 0-143 -l mem=4gb,walltime=12:00:00 -N nb22-ext-early \
+     -v 'GENERATOR=cluster_scripts/gen_nb22_cache.py,GEN_ARGS=--only ext_' cluster_scripts/submit_template.pbs
+qsub -t 144-359 -l mem=2gb,walltime=06:00:00 -N nb22-ext-late \
+     -v 'GENERATOR=cluster_scripts/gen_nb22_cache.py,GEN_ARGS=--only ext_' cluster_scripts/submit_template.pbs
+```
+
 Needs `CHAIN_SETTINGS_OCT07` in `accdm_nb.py` and `classy` from `209be92a` or later. Tasks take a few
 minutes; the earliest transitions (a_t = 10⁻³, κ = 1) and the 401-bin checks are the slow ones.
 

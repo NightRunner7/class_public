@@ -4,7 +4,9 @@ The grid and the f̃₄ search below are the single definition: notebook 22 impo
 each search from the cached runs. Each job writes <cache-root>/nb22_cache/<tag>.pkl as
 {RunCache key: result}, so the notebook reads them with RunCache(..., also=...).
 
-Jobs: the null, the spectra slices at 10^14 GeV, and one search per (log10 m, κ, a_t). A search job
+Jobs: the null, the spectra slices at 10^14 GeV, and one search per (log10 m, κ, a_t).
+Extension for section 2 (2026-11-17, jobs tagged ext_): more a_t, early ones (a_t < 1e-2) with daughter
+bins scaled as in the 4-parameter scan, 201 (0.01/a_t)^0.6, as points (log10 m, κ, a_t, bins). A search job
 also runs its own null (for Δχ²), and at the corners of the box the grid check at f̃₄. Ladder jobs run
 daughter bins × accdm_l_max at fixed f̃ where the 201-bin, l_max 17 grid failed.
 
@@ -35,6 +37,12 @@ MASSES = [11, 12, 13, 14, 15, 16]
 KAPPAS = [1, 2, 4, 8, 12.1, 20]
 A_TS = [0.001, 0.003, 0.01, 0.03, 0.133, 0.3, 1.0]
 POINTS = [(lm, k, at) for lm in MASSES for k in KAPPAS for at in A_TS]
+# section 2 extension: early a_t with scaled daughter bins, denser late a_t (default 201 bins)
+A_TS_EARLY = [0.001, 0.002, 0.003, 0.005]
+EARLY_BINS = {0.001: 801, 0.002: 528, 0.003: 414, 0.005: 305}      # 201 (0.01/a_t)^0.6, 801 as in nb24
+A_TS_LATE = [0.1, 0.18, 0.24, 0.42, 0.56, 0.75]
+EXT_POINTS = ([(lm, k, at, EARLY_BINS[at]) for lm in MASSES for k in KAPPAS for at in A_TS_EARLY]
+              + [(lm, k, at) for lm in MASSES for k in KAPPAS for at in A_TS_LATE])
 CORNERS = [(1, 0.001), (20, 0.001), (1, 1.0), (20, 1.0), (KAPPA, A_T)]
 CHI2_LIM, F_MIN, F_MAX = 4.0, 1e-5, 0.999         # F_MAX: the scan's prior bound
 F0 = {11: 1e-3, 12: 3e-3, 13: 0.01, 14: 0.03, 15: 0.07, 16: 0.4}     # rough f̃₄ at the chains' choice
@@ -52,8 +60,10 @@ def grid(bins, l_max):
     return {'ncdm_N_momentum_bins': '150, {}'.format(bins), 'accdm_l_max': l_max}
 
 
-def params(lm, ft, kappa=KAPPA, a_t=A_T, **extra):
-    return {**SETTINGS, 'm_acc_in_GeV': 10.0**lm, 'f_tilde': ft, 'kappa_acc': kappa, 'a_t_acc': a_t, **extra}
+def params(lm, ft, kappa=KAPPA, a_t=A_T, bins=201, **extra):
+    # bins = 201 gives the same dict (and RunCache key) as SETTINGS alone
+    return {**SETTINGS, 'm_acc_in_GeV': 10.0**lm, 'f_tilde': ft, 'kappa_acc': kappa, 'a_t_acc': a_t,
+            'ncdm_N_momentum_bins': '150, {}'.format(bins), **extra}
 
 
 NULL = params(14, F_NULL)
@@ -158,6 +168,8 @@ def jobs():
     out += [('search_m{:g}_k{:g}_at{:g}'.format(*pt), 'search', pt) for pt in POINTS]
     out += [('ladder_m{:g}_k{:g}_at{:g}_f{:g}_b{}_L{}'.format(*pt, f, b, L), 'ladder', (pt, f, b, L))
             for pt in LADDER_POINTS for f in LADDER_F for b in LADDER_BINS for L in LADDER_L]
+    out += [('ext_m{:g}_k{:g}_at{:g}'.format(*pt[:3]) + ('_b{}'.format(pt[3]) if len(pt) > 3 else ''), 'search', pt)
+            for pt in EXT_POINTS]
     return out
 
 
