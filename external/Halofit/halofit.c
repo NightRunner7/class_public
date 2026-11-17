@@ -88,6 +88,10 @@ int halofit(
 
   if ((pfo->has_pk_m == _TRUE_) && (index_pk == pfo->index_pk_m)) {
     fnu = pba->Omega0_ncdm_tot/pba->Omega0_m;
+    /* accDM: optionally leave the daughter (last ncdm species) out of the neutrino fraction */
+    if ((pfo->halofit_fnu_excludes_acc == _TRUE_) && (pba->has_acc == _TRUE_) && (pba->N_ncdm > 0)) {
+      fnu = (pba->Omega0_ncdm_tot - pba->Omega0_ncdm[pba->N_ncdm-1])/pba->Omega0_m;
+    }
   }
   else if ((pfo->has_pk_cb == _TRUE_) && (index_pk == pfo->index_pk_cb)) {
     fnu = 0.;

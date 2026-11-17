@@ -237,6 +237,10 @@ int hmcode_compute(
 
   Omega0_m = pba->Omega0_m;
   fnu      = pba->Omega0_ncdm_tot/Omega0_m;
+  /* accDM: optionally leave the daughter (last ncdm species) out of the neutrino fraction */
+  if ((pfo->hmcode_fnu_excludes_acc == _TRUE_) && (pba->has_acc == _TRUE_) && (pba->N_ncdm > 0)) {
+    fnu = (pba->Omega0_ncdm_tot - pba->Omega0_ncdm[pba->N_ncdm-1])/Omega0_m;
+  }
 
   /** If index_pk_cb, choose Omega0_cb as the matter density parameter.
    * If index_pk_m, choose Omega0_cbn as the matter density parameter. */
@@ -2369,6 +2373,15 @@ int hmcode_noradiation_growth_init(
   phg->Tcmb = pba->T_cmb;
   phg->om_m = pba->Omega0_m*pba->h*pba->h;
   phg->fnu = pba->Omega0_ncdm_tot/pba->Omega0_m;
+  /* accDM: optionally leave the daughter (last ncdm species) out of the neutrino fraction */
+  if ((pfo->hmcode_fnu_excludes_acc == _TRUE_) && (pba->has_acc == _TRUE_) && (pba->N_ncdm > 0)) {
+    phg->fnu = (pba->Omega0_ncdm_tot - pba->Omega0_ncdm[pba->N_ncdm-1])/pba->Omega0_m;
+    /* hmcode_cbnu_ratio (HMcode 2020, P_m) has pow(fnu,-7/6) */
+    class_test((phg->fnu <= 0.) && ((pfo->hm_version == hmcode_version_2020) || (pfo->hm_version == hmcode_version_2020_baryonic)),
+               pfo->error_message,
+               "hmcode_fnu_excludes_acc = yes leaves fnu = %e without the accDM daughter; HMcode 2020 needs a standard massive neutrino (fnu > 0)",
+               phg->fnu);
+  }
   class_test(pba->Omega0_scf>0,
              pfo->error_message,
              "Cannot use scalar field scf with HMcode (not yet coded)");

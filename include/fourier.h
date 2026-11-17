@@ -53,6 +53,8 @@ struct fourier {
   double z_infinity; /** for HMcode: z value at which Dark Energy correction is evaluated needs to be at early times (default */
 
   short has_pk_eq;   /**< flag: in case wa_fld is defined and non-zero, should we use the pk_eq method? */
+  short halofit_fnu_excludes_acc; /**< accDM: Halofit fnu from the standard ncdm only, without the daughter (last ncdm species)? */
+  short hmcode_fnu_excludes_acc; /**< accDM: HMcode fnu from the standard ncdm only, without the daughter (last ncdm species)? */
 
   int nk_wiggle;     /** for HMcode: number of k points for the de-wiggling */
   double log10T_heat_hmcode; /** for HMcode: theta from HMcode 2020 */

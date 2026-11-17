@@ -4331,6 +4331,11 @@ int input_read_parameters_nonlinear(struct file_content * pfc,
   }
   /* Compatibility code END */
 
+  /* accDM: leave the daughter (last ncdm species) out of Halofit's / HMcode's fnu.
+     Read unconditionally so the same input works with any non_linear choice. */
+  class_read_flag("halofit_fnu_excludes_acc",pfo->halofit_fnu_excludes_acc);
+  class_read_flag("hmcode_fnu_excludes_acc",pfo->hmcode_fnu_excludes_acc);
+
   if (flag1 == _TRUE_) {
     /* Test */
     class_test(ppt->has_perturbations == _FALSE_,
@@ -6647,6 +6652,8 @@ int input_default_params(struct background *pba,
   ppt->has_nl_corrections_based_on_delta_m = _FALSE_;
   pfo->method = nl_none;
   pfo->has_pk_eq = _FALSE_;
+  pfo->halofit_fnu_excludes_acc = _FALSE_;
+  pfo->hmcode_fnu_excludes_acc = _FALSE_;
   pfo->extrapolation_method = extrap_max_scaled;
   pfo->feedback = hmcode_emu_dmonly;
   pfo->hm_version = hmcode_version_2020;
