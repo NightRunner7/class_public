@@ -1574,6 +1574,9 @@ int thermodynamics_solve(
   case ndf15:
     generic_evolver = evolver_ndf15;
     break;
+  case rkdp45:
+    generic_evolver = evolver_rkdp45;
+    break;
   }
 
   /** - define the fields of the 'thermodynamics parameter and workspace' structure */
@@ -2220,6 +2223,9 @@ int thermodynamics_reionization_evolve_with_tau(
     break;
   case ndf15:
     generic_evolver = evolver_ndf15;
+    break;
+  case rkdp45:
+    generic_evolver = evolver_rkdp45;
     break;
   }
 

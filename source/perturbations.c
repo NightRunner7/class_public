@@ -734,13 +734,22 @@ int perturbations_init(
              "In the synchronous gauge, it is not self-consistent to assume no CDM: the later is used to define the initial timelike hypersurface. You can either add a negligible amount of CDM, or switch to newtonian gauge");
 
   /* The accDM daughter is only correct in synchronous gauge, and its
-     pre-production slaving writes into y inside perturbations_derivs, which needs rk. */
+     pre-production slaving writes into y inside perturbations_derivs. That works with the
+     explicit evolvers, which call derivs on the real y at the start of each evolver call
+     (each birth sub-interval): rk also at the start of every step, rkdp45 only there (its
+     first stage of a step is the last of the one before). Instant births are switched on
+     at a breakpoint, so both give the same held state at birth; smooth births count a bin
+     while it is still held, which rkdp45 would leave at its value from the start of the
+     sub-interval, so they need rk. ndf15 is out (dense Jacobian at our q_size). */
   class_test((pba->has_acc == _TRUE_) && (ppt->gauge != synchronous),
              ppt->error_message,
              "accDM is only implemented in synchronous gauge: set 'gauge = synchronous'.");
-  class_test((pba->has_acc == _TRUE_) && (ppr->evolver != rk),
+  class_test((pba->has_acc == _TRUE_) && (ppr->evolver != rk) && (ppr->evolver != rkdp45),
              ppt->error_message,
-             "accDM requires the rk evolver: set 'evolver = 0'.");
+             "accDM requires an explicit evolver: set 'evolver = 0' (rk) or 'evolver = 2' (rkdp45).");
+  class_test((pba->has_acc == _TRUE_) && (ppr->evolver == rkdp45) && (ppr->accdm_smooth_births == _TRUE_),
+             ppt->error_message,
+             "'accdm_smooth_births' needs 'evolver = 0' (rk): rkdp45 would count held daughter bins with stale values.");
   class_test((pba->has_acc == _TRUE_) && (ppr->ncdm_fluid_approximation != ncdmfa_none),
              ppt->error_message,
              "accDM needs the exact daughter hierarchy: set 'ncdm_fluid_approximation = 3'.");
@@ -3267,6 +3276,9 @@ int perturbations_solve(
 
     if (ppr->evolver == rk){
       generic_evolver = evolver_rk;
+    }
+    else if (ppr->evolver == rkdp45){
+      generic_evolver = evolver_rkdp45;
     }
     else {
       generic_evolver = evolver_ndf15;

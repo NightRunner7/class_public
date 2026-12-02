@@ -375,7 +375,8 @@ struct output;
  */
 enum evolver_type {
   rk, /* Runge-Kutta integrator */
-  ndf15 /* stiff integrator */
+  ndf15, /* stiff integrator */
+  rkdp45 /* Dormand-Prince 5(4) explicit Runge-Kutta integrator (from CLASS v3.4) */
 };
 
 /**

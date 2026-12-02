@@ -526,7 +526,12 @@ class_precision_parameter(ncdm_ceff2_eta_A,double,0.55)
  */
 class_precision_parameter(neglect_CMB_sources_below_visibility,double,1.0e-3)
 /**
- * The type of evolver to use: options are ndf15 or rk
+ * The type of evolver to use for the perturbations: options are rk (0),
+ * ndf15 (1) or rkdp45 (2). rkdp45 is the Dormand-Prince 5(4) evolver of
+ * CLASS v3.4 (tools/evolver_rkdp45.c). Unlike v3.4, this fork does not
+ * choose it automatically: the default stays ndf15, and accDM runs set
+ * evolver = 0 (rk) or 2 (rkdp45). background_evolver and thermo_evolver
+ * also accept rkdp45.
  */
 class_type_parameter(evolver,int,enum evolver_type,ndf15)
 

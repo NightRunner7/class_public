@@ -27,6 +27,7 @@ pytest --nbmake notebooks_test/0[1-4]_test_*.ipynb
 | `test_de_sink.py` | DE sink background, including restored energy conservation |
 | `test_accdm_born_nodes.py` | born-fraction node placement (`accdm_q_log_share`) |
 | `test_accdm_l_max.py` | daughter hierarchy length `accdm_l_max`, separate from `l_max_ncdm` |
+| `test_rkdp45.py` | opt-in evolver rkdp45 (`evolver = 2`, from CLASS v3.4): agrees with rk on a cold daughter; ndf15 and smooth births refused |
 | `test_accdm_q_min_bins.py` | floor `accdm_q_min_bins` on the strategy-5 daughter bins (default 0, off) |
 | `test_accdm_q_bins_a_t.py` | more daughter bins for early transitions (`accdm_q_bins_a_t_slope`, default 0, off) |
 | `test_accdm_growth.py` | growth D, f count the parent and the clustering daughter (`accdm_growth_k`) |
