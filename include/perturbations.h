@@ -663,6 +663,9 @@ struct perturbations_workspace
 
   int max_l_max;    /**< maximum l_max for any multipole */
   double * s_l;     /**< array of freestreaming coefficients \f$ s_l = \sqrt{1-K*(l^2-1)/k^2} \f$*/
+  double * two_l_plus_1;      /**< 2l+1, for the ncdm free-streaming hierarchy */
+  double * l_s_l;             /**< l*s_l[l] (the same product as written in the hierarchy) */
+  double * l_plus_1_s_l_plus_1; /**< (l+1)*s_l[l+1] (0 at l = max_l_max) */
 
   //@}
 

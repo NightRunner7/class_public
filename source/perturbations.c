@@ -2712,6 +2712,44 @@ int perturbations_get_k_list(
  * @return the error status
  */
 
+/**
+ * Coefficients of the ncdm free-streaming hierarchy, from ppw->s_l: 2l+1, l*s_l[l] and
+ * (l+1)*s_l[l+1], each computed with the same operations as the expressions they replace
+ * in perturbations_derivs, so the derivatives are unchanged to the bit.
+ */
+
+static void perturbations_fill_free_streaming_coefficients(
+                                                           struct perturbations_workspace * ppw
+                                                           ) {
+  int l;
+  for (l=0; l<=ppw->max_l_max; l++){
+    ppw->two_l_plus_1[l] = 2.*l+1.0;
+    ppw->l_s_l[l] = l*ppw->s_l[l];
+    ppw->l_plus_1_s_l_plus_1[l] = (l < ppw->max_l_max) ? (l+1.)*ppw->s_l[l+1] : 0.;
+  }
+}
+
+/**
+ * ncdm multipoles 3 <= l < l_max of one momentum bin:
+ * dy[l] = qk/(2l+1) * (l s_l y[l-1] - (l+1) s_{l+1} y[l+1]).
+ * y and dy are the evolver's state and derivative vectors (distinct arrays), offset to the bin.
+ */
+
+static inline void perturbations_ncdm_free_streaming(
+                                                     int l_max,
+                                                     double qk_div_epsilon,
+                                                     const double * __restrict__ y,
+                                                     double * __restrict__ dy,
+                                                     const double * __restrict__ two_l_plus_1,
+                                                     const double * __restrict__ l_s_l,
+                                                     const double * __restrict__ l_plus_1_s_l_plus_1
+                                                     ) {
+  int l;
+  for (l=3; l<l_max; l++){
+    dy[l] = qk_div_epsilon/two_l_plus_1[l]*(l_s_l[l]*y[l-1]-l_plus_1_s_l_plus_1[l]*y[l+1]);
+  }
+}
+
 int perturbations_workspace_init(
                                  struct precision * ppr,
                                  struct background * pba,
@@ -2751,6 +2789,10 @@ int perturbations_workspace_init(
   for (l=0; l<=ppw->max_l_max; l++){
     ppw->s_l[l] = 1.0;
   }
+  class_alloc(ppw->two_l_plus_1, sizeof(double)*(ppw->max_l_max+1),ppt->error_message);
+  class_alloc(ppw->l_s_l, sizeof(double)*(ppw->max_l_max+1),ppt->error_message);
+  class_alloc(ppw->l_plus_1_s_l_plus_1, sizeof(double)*(ppw->max_l_max+1),ppt->error_message);
+  perturbations_fill_free_streaming_coefficients(ppw);
 
   /** - define indices of metric perturbations obeying constraint
       equations (this can be done once and for all, because the
@@ -2900,6 +2942,9 @@ int perturbations_workspace_free (
                                   ) {
 
   free(ppw->s_l);
+  free(ppw->two_l_plus_1);
+  free(ppw->l_s_l);
+  free(ppw->l_plus_1_s_l_plus_1);
   free(ppw->pvecback);
   free(ppw->pvecthermo);
   free(ppw->pvecmetric);
@@ -3030,6 +3075,7 @@ int perturbations_solve(
     for (l = 0; l<=ppw->max_l_max; l++){
       ppw->s_l[l] = sqrt(MAX(1.0-pba->K*(l*l-1.0)/k/k,0.));
     }
+    perturbations_fill_free_streaming_coefficients(ppw);
   }
 
   /** - maximum value of tau for which sources are calculated for this wavenumber */
@@ -7627,6 +7673,8 @@ int perturbations_total_stress_energy(
           int q_size_loop = ((n_ncdm == pba->N_ncdm-1) && (pba->has_acc == _TRUE_)) ?
             ppw->q_size_active_acc : ppw->pv->q_size_ncdm[n_ncdm];
 
+          double lna = log(a);
+
           for (index_q=0; index_q < q_size_loop; index_q ++) {
 
             q = pba->q_ncdm[n_ncdm][index_q];
@@ -7634,13 +7682,13 @@ int perturbations_total_stress_energy(
             epsilon = sqrt(q2+pba->M_ncdm[n_ncdm]*pba->M_ncdm[n_ncdm]*a2);
 
             if(n_ncdm == pba->N_ncdm-1 && pba->has_acc == _TRUE_){
-              double born = perturbations_acc_born(pba, ppt, index_q, ppw->tau_acc, log(a));
+              double born = perturbations_acc_born(pba, ppt, index_q, ppw->tau_acc, lna);
 
               if(born > 0.){
-                if(y[idx]!=0) rho_delta_ncdm += q2*epsilon*pba->w_ncdm[n_ncdm][index_q]*y[idx]*born;
-                if(y[idx+1]!=0) rho_plus_p_theta_ncdm += q2*q*pba->w_ncdm[n_ncdm][index_q]*y[idx+1]*born;
-                if(y[idx+2]!=0) rho_plus_p_shear_ncdm += q2*q2/epsilon*pba->w_ncdm[n_ncdm][index_q]*y[idx+2]*born;
-                if(y[idx]!=0) delta_p_ncdm += q2*q2/epsilon*pba->w_ncdm[n_ncdm][index_q]*y[idx]*born;
+                rho_delta_ncdm += q2*epsilon*pba->w_ncdm[n_ncdm][index_q]*y[idx]*born;
+                rho_plus_p_theta_ncdm += q2*q*pba->w_ncdm[n_ncdm][index_q]*y[idx+1]*born;
+                rho_plus_p_shear_ncdm += q2*q2/epsilon*pba->w_ncdm[n_ncdm][index_q]*y[idx+2]*born;
+                delta_p_ncdm += q2*q2/epsilon*pba->w_ncdm[n_ncdm][index_q]*y[idx]*born;
               }
             }
             else{
@@ -10545,13 +10593,16 @@ int perturbations_derivs(double tau,
               else{
                 dy[idx] = -qk_div_epsilon*y[idx+1]+metric_continuity*dlnf0_dlnq/3.;
 
-                dy[idx+1] = qk_div_epsilon/3.0*(y[idx] - 2*s_l[2]*y[idx+2]) - epsilon*metric_euler/(3*q*k)*dlnf0_dlnq;
+                if (ppt->gauge == synchronous) /* metric_euler = 0 */
+                  dy[idx+1] = qk_div_epsilon/3.0*(y[idx] - 2*s_l[2]*y[idx+2]);
+                else
+                  dy[idx+1] = qk_div_epsilon/3.0*(y[idx] - 2*s_l[2]*y[idx+2]) - epsilon*metric_euler/(3*q*k)*dlnf0_dlnq;
 
                 dy[idx+2] = qk_div_epsilon/5.0*(2*s_l[2]*y[idx+1]-3.*s_l[3]*y[idx+3])-s_l[2]*metric_shear*2./15.*dlnf0_dlnq;
 
-                for(l=3; l<pv->l_max_ncdm[n_ncdm]; l++){
-                  dy[idx+l] = qk_div_epsilon/(2.*l+1.0)*(l*s_l[l]*y[idx+(l-1)]-(l+1.)*s_l[l+1]*y[idx+(l+1)]);
-                }
+                l = pv->l_max_ncdm[n_ncdm];
+                perturbations_ncdm_free_streaming(l, qk_div_epsilon, y+idx, dy+idx,
+                                                  ppw->two_l_plus_1, ppw->l_s_l, ppw->l_plus_1_s_l_plus_1);
 
                 dy[idx+l] = qk_div_epsilon*y[idx+l-1]-(1.+l)*k*cotKgen*y[idx+l];
               }
@@ -10560,16 +10611,19 @@ int perturbations_derivs(double tau,
               /** - -----> ncdm velocity for given momentum bin */
               dy[idx] = -qk_div_epsilon*y[idx+1]+metric_continuity*dlnf0_dlnq/3.;
               // dy[idx] = -qk_div_epsilon*y[idx+1];
-              dy[idx+1] = qk_div_epsilon/3.0*(y[idx] - 2*s_l[2]*y[idx+2]) - epsilon*metric_euler/(3*q*k)*dlnf0_dlnq;
+              if (ppt->gauge == synchronous) /* metric_euler = 0 */
+                dy[idx+1] = qk_div_epsilon/3.0*(y[idx] - 2*s_l[2]*y[idx+2]);
+              else
+                dy[idx+1] = qk_div_epsilon/3.0*(y[idx] - 2*s_l[2]*y[idx+2]) - epsilon*metric_euler/(3*q*k)*dlnf0_dlnq;
 
               /** - -----> ncdm shear for given momentum bin */
 
               dy[idx+2] = qk_div_epsilon/5.0*(2*s_l[2]*y[idx+1]-3.*s_l[3]*y[idx+3]) -s_l[2]*metric_shear*2./15.*dlnf0_dlnq;
               /** - -----> ncdm l>3 for given momentum bin */
 
-              for(l=3; l<pv->l_max_ncdm[n_ncdm]; l++){
-                dy[idx+l] = qk_div_epsilon/(2.*l+1.0)*(l*s_l[l]*y[idx+(l-1)]-(l+1.)*s_l[l+1]*y[idx+(l+1)]);
-              }
+              l = pv->l_max_ncdm[n_ncdm];
+              perturbations_ncdm_free_streaming(l, qk_div_epsilon, y+idx, dy+idx,
+                                                ppw->two_l_plus_1, ppw->l_s_l, ppw->l_plus_1_s_l_plus_1);
               /** - -----> ncdm lmax for given momentum bin (truncation as in Ma and Bertschinger)
                   but with curvature taken into account a la arXiv:1305.3261 */
 
