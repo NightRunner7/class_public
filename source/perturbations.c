@@ -2921,6 +2921,12 @@ int perturbations_workspace_init(
 
   }
 
+  /* Neon: initialize instant-birth sub-interval fields */
+  ppw->q_size_born_acc = -1;
+  ppw->acc_include_tau0_bins = _FALSE_;
+  ppw->acc_tau0_psi0_factor = 0.;
+  ppw->acc_tau0_psi2_factor = 0.;
+
   return _SUCCESS_;
 }
 
@@ -2987,6 +2993,85 @@ int perturbations_workspace_free (
  * @param ppw        Input: pointer to perturbations_workspace structure containing index values and workspaces
  * @return the error status
  */
+
+/* Neon: pin instant-birth accDM daughter bins [q_from, q_to) to the parent's
+   algebraic birth state at tau^- right before entering the sub-interval where
+   they evolve freely. Avoids mutating y inside perturbations_derivs and avoids
+   zeroing stage-1 k1 at every birth breakpoint. */
+static int perturbations_acc_pin_births(
+                                        struct precision * ppr,
+                                        struct background * pba,
+                                        struct thermodynamics * pth,
+                                        struct perturbations * ppt,
+                                        int index_md,
+                                        double k,
+                                        double tau,
+                                        struct perturbations_workspace * ppw,
+                                        int q_from,
+                                        int q_to
+                                        ) {
+  struct perturbations_vector * pv = ppw->pv;
+  int n_acc = pba->N_ncdm - 1;
+  int n_ncdm, index_q, l, idx;
+  double a, aH, metric_continuity, metric_shear, delta_dcdm, FD_ncdm;
+
+  class_call(background_at_tau(pba,
+                               tau,
+                               normal_info,
+                               inter_closeby,
+                               &(ppw->last_index_back),
+                               ppw->pvecback),
+             pba->error_message,
+             ppt->error_message);
+
+  a = ppw->pvecback[pba->index_bg_a];
+
+  class_call(thermodynamics_at_z(pba,
+                                 pth,
+                                 1./a - 1.,
+                                 inter_closeby,
+                                 &(ppw->last_index_thermo),
+                                 ppw->pvecback,
+                                 ppw->pvecthermo),
+             pth->error_message,
+             ppt->error_message);
+
+  class_call(perturbations_einstein(ppr,
+                                    pba,
+                                    pth,
+                                    ppt,
+                                    index_md,
+                                    k,
+                                    tau,
+                                    pv->y,
+                                    ppw),
+             ppt->error_message,
+             ppt->error_message);
+
+  aH = a * ppw->pvecback[pba->index_bg_H];
+  metric_continuity = ppw->pvecmetric[ppw->index_mt_h_prime] / 2.;
+  metric_shear = k * k * ppw->pvecmetric[ppw->index_mt_alpha];
+  delta_dcdm = pv->y[pv->index_pt_delta_dcdm];
+
+  idx = pv->index_pt_psi0_ncdm1;
+  for (n_ncdm = 0; n_ncdm < n_acc; n_ncdm++) {
+    idx += pv->q_size_ncdm[n_ncdm] * (pv->l_max_ncdm[n_ncdm] + 1);
+  }
+  idx += q_from * (pv->l_max_ncdm[n_acc] + 1);
+
+  for (index_q = q_from; index_q < q_to; index_q++) {
+    FD_ncdm = pba->f0_ncdm_acc[n_acc][index_q];
+    pv->y[idx]     = (delta_dcdm - metric_continuity / (3. * aH)) * FD_ncdm;
+    pv->y[idx + 1] = 0.;
+    pv->y[idx + 2] = 2./15. * ppw->s_l[2] * metric_shear / aH * FD_ncdm;
+    for (l = 3; l <= pv->l_max_ncdm[n_acc]; l++) {
+      pv->y[idx + l] = 0.;
+    }
+    idx += pv->l_max_ncdm[n_acc] + 1;
+  }
+
+  return _SUCCESS_;
+}
 
 int perturbations_solve(
                         struct precision * ppr,
@@ -3062,6 +3147,9 @@ int perturbations_solve(
   ppw->last_index_thermo=0;
   ppw->inter_mode = inter_normal;
   ppw->ca2_ncdm_bad = _FALSE_;
+  /* Neon: reset instant-birth sub-interval state per k-mode */
+  ppw->q_size_born_acc = -1;
+  ppw->acc_include_tau0_bins = _FALSE_;
 
   /** - get wavenumber value */
   k = ppt->k[index_md][index_k];
@@ -3277,6 +3365,18 @@ int perturbations_solve(
 
   /** - loop over intervals over which approximation scheme is uniform. For each interval: */
 
+  /* Neon: track instant-birth accDM daughter bins born before/at each sub-interval start */
+  int n_born_acc = 0;
+  int use_exact_instant_birth = (pba->has_acc == _TRUE_) && (pba->has_ncdm == _TRUE_) && (_scalars_) && (ppr->accdm_smooth_births == _FALSE_);
+  if (use_exact_instant_birth) {
+    int n_acc = pba->N_ncdm - 1;
+    int iq;
+    for (iq = 0; iq < pba->q_size_ncdm[n_acc]; iq++) {
+      if (ppt->tau_birth_hi_acc[iq] < interval_limit[0])
+        n_born_acc = iq + 1;
+    }
+  }
+
   for (index_interval=0; index_interval<interval_number; index_interval++) {
 
     /** - --> (a) fix the approximation scheme */
@@ -3342,11 +3442,31 @@ int perturbations_solve(
         }
       }
 
-      /* accDM: hand the evolver only the daughter bins whose birth starts by tau_stop. They
-         are a leading run of the daughter block, which ends the vector; the bins left out have
-         zero born weight here, and the first derivs call of the next sub-interval pins them. */
+      /* Neon: for instant births, pin bins born at tau_start explicitly using the pre-birth
+         metric, then hold q_size_born_acc constant across all RK stages of [tau_start, tau_stop].
+         This removes the stage-1 k1=0 and born=0 discontinuities at every birth breakpoint. */
       int pt_size_active = ppw->pv->pt_size;
-      if ((pba->has_acc == _TRUE_) && (_scalars_)) {
+      if (use_exact_instant_birth) {
+        int n_acc = pba->N_ncdm-1;
+        int n_born_new = n_born_acc;
+        while ((n_born_new < ppw->pv->q_size_ncdm[n_acc]) &&
+               (ppt->tau_birth_hi_acc[n_born_new] <= tau_start)) {
+          n_born_new++;
+        }
+        if (n_born_new > n_born_acc) {
+          ppw->q_size_born_acc = n_born_acc;
+          ppw->q_size_active_acc = MAX(1, n_born_acc);
+          class_call(perturbations_acc_pin_births(ppr, pba, pth, ppt, index_md, k, tau_start, ppw, n_born_acc, n_born_new),
+                     ppt->error_message,
+                     ppt->error_message);
+          n_born_acc = n_born_new;
+        }
+        ppw->q_size_born_acc = n_born_acc;
+        int n_active = MAX(1, n_born_acc);
+        ppw->q_size_active_acc = n_active;
+        pt_size_active -= (ppw->pv->q_size_ncdm[n_acc]-n_active)*(ppw->pv->l_max_ncdm[n_acc]+1);
+      }
+      else if ((pba->has_acc == _TRUE_) && (pba->has_ncdm == _TRUE_) && (_scalars_)) {
         int n_acc = pba->N_ncdm-1;
         int index_q, n_active = 1;
         for (index_q=0; index_q<ppw->pv->q_size_ncdm[n_acc]; index_q++)
@@ -3387,8 +3507,12 @@ int perturbations_solve(
       tau_start = tau_stop;
     }
 
-    if ((pba->has_acc == _TRUE_) && (_scalars_))
+    /* Neon: reset instant-birth state after the sub-interval loop */
+    if ((pba->has_acc == _TRUE_) && (pba->has_ncdm == _TRUE_) && (_scalars_)) {
       ppw->q_size_active_acc = ppw->pv->q_size_ncdm[pba->N_ncdm-1];
+      ppw->q_size_born_acc = -1;
+      ppw->acc_include_tau0_bins = _FALSE_;
+    }
 
     // class_test(ppw->ca2_ncdm_bad == _TRUE_,
     //            ppt->error_message,
@@ -7682,7 +7806,8 @@ int perturbations_total_stress_energy(
             epsilon = sqrt(q2+pba->M_ncdm[n_ncdm]*pba->M_ncdm[n_ncdm]*a2);
 
             if(n_ncdm == pba->N_ncdm-1 && pba->has_acc == _TRUE_){
-              double born = perturbations_acc_born(pba, ppt, index_q, ppw->tau_acc, lna);
+              /* Neon: constant sub-interval born flag for instant births; smooth births keep perturbations_acc_born */
+              double born = (ppw->q_size_born_acc >= 0) ? ((index_q < ppw->q_size_born_acc) ? 1. : 0.) : perturbations_acc_born(pba, ppt, index_q, ppw->tau_acc, lna);
 
               if(born > 0.){
                 rho_delta_ncdm += q2*epsilon*pba->w_ncdm[n_ncdm][index_q]*y[idx]*born;
@@ -7699,6 +7824,26 @@ int perturbations_total_stress_energy(
             }
             //Jump to next momentum bin:
             idx+=(ppw->pv->l_max_ncdm[n_ncdm]+1);
+          }
+
+          /* Neon: at tau >= conformal_age in perturbations_sources, add pinned a_q = 1 bins
+             (excluded during integration to keep the final RK step smooth) without reading past pt_size_active */
+          if ((n_ncdm == pba->N_ncdm-1) && (pba->has_acc == _TRUE_) && (ppw->acc_include_tau0_bins == _TRUE_)) {
+            for (index_q = ppw->q_size_born_acc; index_q < ppw->pv->q_size_ncdm[n_ncdm]; index_q++) {
+              if (ppt->tau_birth_hi_acc[index_q] >= pba->conformal_age) {
+                double f0_q = pba->f0_ncdm_acc[n_ncdm][index_q];
+                if (f0_q != 0.) {
+                  double y0_pin = f0_q * ppw->acc_tau0_psi0_factor;
+                  double y2_pin = f0_q * ppw->acc_tau0_psi2_factor;
+                  q = pba->q_ncdm[n_ncdm][index_q];
+                  q2 = q*q;
+                  epsilon = sqrt(q2+pba->M_ncdm[n_ncdm]*pba->M_ncdm[n_ncdm]*a2);
+                  rho_delta_ncdm += q2*epsilon*pba->w_ncdm[n_ncdm][index_q]*y0_pin;
+                  rho_plus_p_shear_ncdm += q2*q2/epsilon*pba->w_ncdm[n_ncdm][index_q]*y2_pin;
+                  delta_p_ncdm += q2*q2/epsilon*pba->w_ncdm[n_ncdm][index_q]*y0_pin;
+                }
+              }
+            }
           }
 
           rho_delta_ncdm *= factor;
@@ -8170,6 +8315,30 @@ int perturbations_sources(
                                       ppw),
                ppt->error_message,
                error_message);
+
+    /* Neon: at tau >= conformal_age (a = 1), include any instant-birth a_q = 1 daughter
+       bin using its algebraic birth state from the tau_0^- metric just computed above, so
+       z = 0 sources match the background integral without creating a final-step RK kink */
+    if ((pba->has_acc == _TRUE_) && (pba->has_ncdm == _TRUE_) &&
+        (ppw->q_size_born_acc >= 0) && (tau >= pba->conformal_age) &&
+        (ppw->q_size_born_acc < ppw->pv->q_size_ncdm[pba->N_ncdm-1])) {
+      ppw->acc_tau0_psi0_factor = y[ppw->pv->index_pt_delta_dcdm] - (pvecmetric[ppw->index_mt_h_prime]/2.)/(3.*a_prime_over_a);
+      ppw->acc_tau0_psi2_factor = (2./15.)*ppw->s_l[2]*(k*k*pvecmetric[ppw->index_mt_alpha])/a_prime_over_a;
+      ppw->acc_include_tau0_bins = _TRUE_;
+      class_call_except(perturbations_einstein(ppr,
+                                               pba,
+                                               pth,
+                                               ppt,
+                                               index_md,
+                                               k,
+                                               tau,
+                                               y,
+                                               ppw),
+                        ppt->error_message,
+                        error_message,
+                        ppw->acc_include_tau0_bins = _FALSE_);
+      ppw->acc_include_tau0_bins = _FALSE_;
+    }
 
     /** - --> compute quantities depending on approximation schemes */
 
@@ -10558,7 +10727,10 @@ int perturbations_derivs(double tau,
                  evolving state cannot stand for particles born at different times, and
                  releasing it while only partly counted spuriously boosts clustering.
                  For instant births the ramp has zero width and this is a = a_q. */
-              if(tau <= ppt->tau_birth_hi_acc[index_q]){ // AG: Track the acc_cdm parent until production — algebraic slaving
+              /* Neon: for instant births, q_size_born_acc splits born vs unborn bins across the
+                 whole sub-interval (no stage-1 k1=0 kink or y mutation for born bins); smooth
+                 births fall back to the original tau <= tau_birth_hi_acc check. */
+              if((ppw->q_size_born_acc >= 0) ? (index_q >= ppw->q_size_born_acc) : (tau <= ppt->tau_birth_hi_acc[index_q])){ // AG: Track the acc_cdm parent until production — algebraic slaving
                 /* Before its birth ramp starts (a <= aq for instantaneous births) the daughter is slaved algebraically to
                    the parent every derivs call:
                      monopole  y[idx]   = FD_ncdm * (delta_dcdm - metric_continuity/(3 a H))

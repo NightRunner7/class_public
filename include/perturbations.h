@@ -674,6 +674,11 @@ struct perturbations_workspace
      cleanly without overflowing the error_message buffer */
   short ca2_ncdm_bad;
   int q_size_active_acc; /**< accDM daughter: bins in the integrated vector (born or being born by the end of the current sub-interval); the rest are a tail left out of the evolver */
+  /* Neon: instant-birth sub-interval state (avoids stage-1 k1=0 and born=0 kinks at birth breakpoints) */
+  int q_size_born_acc;          /**< Neon: instant-birth bins already born on the current sub-interval; -1 outside the sub-interval loop or for smooth births */
+  short acc_include_tau0_bins;  /**< Neon: when _TRUE_ at tau >= conformal_age in perturbations_sources, include pinned a_q = 1 bins without reading past pt_size_active */
+  double acc_tau0_psi0_factor;  /**< Neon: delta_dcdm - metric_continuity/(3*aH) at tau_0^- for pinned a_q = 1 bins */
+  double acc_tau0_psi2_factor;  /**< Neon: (2/15)*s_l[2]*metric_shear/(aH) at tau_0^- for pinned a_q = 1 bins */
 
 };
 
