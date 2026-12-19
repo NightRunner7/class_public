@@ -1,0 +1,42 @@
+#!/bin/bash
+#PBS -N val
+#PBS -l nodes=1:ppn=24,mem=32gb,walltime=01:00:00
+#PBS -j oe
+# CLASS correction of one PROSPECT profile (validate.py): chi^2 at the profile best fits with the
+# emulator and with CLASS, then the CLASS profile and limits in validation/limits.txt.
+#   qsub -N val_m15.301 -v RUN=$HOME/Workplace/prospect/m15.301_planck_bao [-W depend=afterany:<prof job>] validate.pbs
+# Results already present (chi2_chunk*.txt) are not recomputed.
+P=$HOME/Workplace/prospect
+SCRIPT=$HOME/Workplace/class_accDM_refactor/notebooks_test/cluster_scripts/emulator_chi2_validation.py
+PY=/opt/anaconda3/bin/python
+: "${RUN:?set via qsub -v RUN=<run folder>}"
+V=$RUN/validation
+echo "start $(date)  host $(hostname)  run $RUN"
+
+$PY $P/validate.py prepare "$RUN" || exit 1
+PARAM=$(ls "$RUN"/m*.param)
+N=$(grep -vc '^#' "$V/points.txt")
+
+eval "$(/opt/anaconda3/bin/conda shell.bash hook)"
+source $HOME/Workplace/MontePython/planck/code/plc_3.0/plc-3.01/bin/clik_profile.sh
+export PYTHONPATH=$PYTHONPATH:$HOME/Workplace/MontePython:$HOME/Workplace/MontePython/montepython
+export PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cd $HOME/Workplace/MontePython || exit 1      # the evaluation script needs default.conf from here
+
+conda activate Connect_accDM
+OMP_NUM_THREADS=1 TF_NUM_INTRAOP_THREADS=1 TF_NUM_INTEROP_THREADS=1 \
+    python -u "$SCRIPT" evaluate --param "$PARAM" --points "$V/points.txt" \
+    --results-dir "$V/chi2_connect" --chunk-size 1000 > "$V/connect_eval.log" 2>&1 \
+    || { echo "emulator evaluation failed, see $V/connect_eval.log"; exit 1; }
+
+# eftdes (pyfowl) adds 'non linear': 'halofit' but reads only pk_lin; the emulators are linear
+DROP=
+grep -q "'eftdes'" "$V/class.param" && DROP="--drop-cosmo-arg 'non linear'"
+
+conda activate accDM
+seq 0 $((N - 1)) | xargs -P "$N" -I{} sh -c \
+    "OMP_NUM_THREADS=2 python -u '$SCRIPT' evaluate --param '$V/class.param' --points '$V/points.txt' \
+     --results-dir '$V/chi2_class' --chunk-size 1 --index {} $DROP > '$V/class_eval_{}.log' 2>&1"
+
+$PY $P/validate.py compare "$RUN"
+echo "end $(date)"

@@ -1,0 +1,154 @@
+#-----CLASS v0.3.0 (branch: main, hash: f24e382b1e72422c2a1605ab1b9b695958e1706b)-----
+
+# 1. Experiments and Sampling
+# plik-lite: no foreground nuisance block, only the overall calibration A_planck.
+data.experiments = ['eftdes', 'Planck_highl_TTTEEE_lite', 'Planck_lowl_EE', 'Planck_lowl_TT', 'Planck_lensing', 'bao_desi_all']
+data.over_sampling = [1, 4, 4]
+# 2. Base Cosmological Parameters (LCDM, dark matter as omega_dm_tot = omega_cdm/(1 - f_tilde))
+data.parameters['omega_b']      = [ 2.252,   None, None,     0.015,    0.01, 'cosmo']
+data.parameters['omega_dm_tot'] = [ 0.118,   0.09, 0.13,     0.0013,    1, 'cosmo']
+data.parameters['H0']           = [ 70, 60, 80, 1, 1, 'cosmo']
+data.parameters['ln10^{10}A_s'] = [ 3.051,   -1, -1,     0.015,    1, 'cosmo']
+data.parameters['n_s']          = [ 0.968,   -1, -1,     0.0042,    1, 'cosmo']
+data.parameters['tau_reio']     = [ 0.06,   0.004, -1,     0.008,    1, 'cosmo']
+# 3. Extended Dark Sector / NCDM Parameters
+data.cosmo_arguments['N_ncdm'] = 2
+data.cosmo_arguments['N_ur'] = 2.0308
+# NCDM Species 1: one massive neutrino at 0.06 eV, FIXED (matches the emulator)
+data.parameters['m_ncdm__1']    = [ 0.06,  0.06, 0.06,   0.0,    1, 'cosmo']
+data.parameters['deg_ncdm__1'] = [ 1,  1, 1,   0.0,    1, 'cosmo']
+data.parameters['T_ncdm__1'] = [ 0.71611,  0.71611, 0.71611,   0.0,    1, 'cosmo']
+data.parameters['ncdm_quadrature_strategy__1'] = [ 0.0,  0.0, 0.0,   0.0,    1, 'cosmo']
+# NCDM Species 2: Accelerating Dark Matter Candidate
+# m_ncdm__2 is a placeholder: input.c overwrites the last ncdm mass with
+# m_acc_in_GeV*1e9 whenever has_acc, so its value here is never used.
+data.parameters['m_ncdm__2']    = [ 0.1,  0.1, 0.1,   0.0,    1, 'cosmo']
+data.parameters['deg_ncdm__2']  = [ 1,  1, 1,   0.0,    1, 'cosmo']
+data.parameters['T_ncdm__2']    = [ 1.0,  1.0, 1.0,   0.0,    1, 'cosmo']
+# accDM share of the dark matter, f_tilde = f_acc/(1 + f_acc); must stay below 1
+data.parameters['f_tilde']      = [ 0.01,  0.0, 0.999, 0.01, 1, 'cosmo']
+data.parameters['ncdm_quadrature_strategy__2'] = [ 5.0,  5.0, 5.0,   0.0,    1, 'cosmo']
+# daughter nodes: 25% even in ln a, 75% by born fraction (class_accDM default, pinned)
+data.cosmo_arguments['accdm_q_log_share'] = 0.25
+# WDM / NCDM specific cosmological arguments
+data.cosmo_arguments['ncdm_fluid_approximation'] = 3
+data.cosmo_arguments['m_acc_in_GeV'] = 10**12
+data.cosmo_arguments['kappa_acc'] = 12.1
+data.cosmo_arguments['a_t_acc']   = 0.133
+data.cosmo_arguments['vary_Gamma_acc'] = 'yes'
+data.cosmo_arguments['acc_de_sink'] = 'yes'
+# 4. General Cosmological Arguments
+data.cosmo_arguments['gauge'] = 'synchronous'
+data.cosmo_arguments['reionization_z_start_max'] = 80
+data.cosmo_arguments['evolver'] = 0
+data.cosmo_arguments['output'] = 'mPk, lCl, tCl, pCl'
+data.cosmo_arguments['P_k_max_1/Mpc'] = 1.
+# 5a. DES-Y3 3x2pt EFT nuisances (eftdes), from pyfowl maglim_noz56.param
+eftdes.config_file = '/home/2/ag405984/Workplace/MontePython/data/eftdes/config/maglim_noz56_nojeffrey.yaml'
+eftdes.perturbativity_norm_file = '/home/2/ag405984/Workplace/MontePython/data/eftdes/config/maglim_noz56_pert_norm.npz'
+data.parameters['b1_1']  = [1.14, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['b1_2']  = [1.26, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['b1_3']  = [1.48, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['b1_4']  = [1.36, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['b1_5']  = [1.2, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['b1_6']  = [1.21, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['c2_1']  = [0.37, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['c2_2']  = [0.3, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['c2_3']  = [0.44, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['c2_4']  = [0.33, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['c2_5']  = [0.33, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['c2_6']  = [0.47, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['b1gs_1']  = [1.11, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['b1gs_2']  = [1.2, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['b1gs_3']  = [1.40, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['b1gs_4']  = [1.27, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['b1gs_5']  = [1.13, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['b1gs_6']  = [1.15, 0.1, 4, 0.2, 1,  'nuisance']
+data.parameters['c2gs_1']  = [0.27, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['c2gs_2']  = [0.23, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['c2gs_3']  = [0.44, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['c2gs_4']  = [0.36, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['c2gs_5']  = [0.32, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['c2gs_6']  = [0.43, -10., 10., 0.5, 1,  'nuisance']
+data.parameters['bmag_1']  = [1., -10, 10, 0.5, 1,  'nuisance']
+data.parameters['bmag_2']  = [1.22, -10, 10, 0.5, 1,  'nuisance']
+data.parameters['bmag_3']  = [2.1, -10, 10, 0.5, 1,  'nuisance']
+data.parameters['bmag_4']  = [1.8, -10, 10, 0.5, 1,  'nuisance']
+data.parameters['bmag_5']  = [-0.01, -10, 10, 0.5, 1,  'nuisance']
+data.parameters['bmag_6']  = [0.34, -10, 10, 0.5, 1,  'nuisance']
+data.parameters['dzs_1']  = [0., -10, 10, 0.1, 1,  'nuisance']
+data.parameters['dzs_2']  = [0., -10, 10, 0.1, 1,  'nuisance']
+data.parameters['dzs_3']  = [0., -10, 10, 0.1, 1,  'nuisance']
+data.parameters['dzs_4']  = [0., -10, 10, 0.1, 1,  'nuisance']
+data.parameters['dzl_1']  = [0., -10, 10, 0.1, 1,  'nuisance']
+data.parameters['dzl_2']  = [0., -10, 10, 0.1, 1,  'nuisance']
+data.parameters['dzl_3']  = [0., -10, 10, 0.1, 1,  'nuisance']
+data.parameters['dzl_4']  = [0., -10, 10, 0.1, 1,  'nuisance']
+data.parameters['dzl_5']  = [0., -10, 10, 0.1, 1,  'nuisance']
+data.parameters['dzl_6']  = [0., -10, 10, 0.1, 1,  'nuisance']
+data.parameters['szl_1']  = [1., 0, 10, 0.1, 1,  'nuisance']
+data.parameters['szl_2']  = [1.24, 0, 10, 0.1, 1,  'nuisance']
+data.parameters['szl_3']  = [0.93, 0, 10, 0.1, 1,  'nuisance']
+data.parameters['szl_4']  = [0.92, 0, 10, 0.1, 1,  'nuisance']
+data.parameters['szl_5']  = [1.08, 0, 10, 0.1, 1,  'nuisance']
+data.parameters['szl_6']  = [0.85, 0, 10, 0.1, 1,  'nuisance']
+data.parameters['A']  = [0.1, -10, 10, 0.2, 1,  'nuisance']
+data.parameters['alpha']  = [-5., -10, 10, 0.2, 1,  'nuisance']
+data.parameters['m_1']  = [0, -4, 4, 0.01, 1,  'nuisance']
+data.parameters['m_2']  = [-0.02, -4, 4, 0.01, 1,  'nuisance']
+data.parameters['m_3']  = [-0.02, -4, 4, 0.01, 1,  'nuisance']
+data.parameters['m_4']  = [-0.04, -4, 4, 0.01, 1,  'nuisance']
+# 5. Nuisance Parameters (plik-lite: calibration only)
+data.parameters['A_planck']          = [ 1.00061,   0.9,   1.1,     0.0025,     1, 'nuisance']
+# 6. Derived Parameters
+data.parameters['z_reio']          = [1, None, None, 0,     1,   'derived']
+data.parameters['A_s']             = [1, None, None, 0,     1e-9,   'derived']
+data.parameters['YHe']             = [1, None, None, 0,     1,   'derived']
+data.parameters['Omega_Lambda']    = [1, None, None, 0,     1,   'derived']
+data.parameters['sigma8']          = [0, None, None, 0,     1,   'derived']
+# 7. MCMC Parameters
+data.N = 100000
+data.write_step = 5
+data.cosmo_arguments['connect_model'] = 'k12.1at0.133_m12_dmtot_ft_qs0p25_wl'
+
+
+#-----Likelihood-eftdes-----
+eftdes.data_directory = '/home/2/ag405984/Workplace/MontePython/data'
+eftdes.use_nuisance = ['b1_1', 'b1_2', 'b1_3', 'b1_4', 'b1_5', 'b1_6', 'c2_1', 'c2_2', 'c2_3', 'c2_4', 'c2_5', 'c2_6', 'b1gs_1', 'b1gs_2', 'b1gs_3', 'b1gs_4', 'b1gs_5', 'b1gs_6', 'c2gs_1', 'c2gs_2', 'c2gs_3', 'c2gs_4', 'c2gs_5', 'c2gs_6', 'bmag_1', 'bmag_2', 'bmag_3', 'bmag_4', 'bmag_5', 'bmag_6', 'dzs_1', 'dzs_2', 'dzs_3', 'dzs_4', 'dzl_1', 'dzl_2', 'dzl_3', 'dzl_4', 'dzl_5', 'dzl_6', 'szl_1', 'szl_2', 'szl_3', 'szl_4', 'szl_5', 'szl_6', 'A', 'alpha', 'm_1', 'm_2', 'm_3', 'm_4']
+eftdes.config_file = '/home/2/ag405984/Workplace/MontePython/data/eftdes/config/maglim_noz56_nojeffrey.yaml'
+
+
+#-----Likelihood-Planck_highl_TTTEEE_lite-----
+Planck_highl_TTTEEE_lite.path_clik = '/home/2/ag405984/Workplace/MontePython/planck/code/plc_3.0/plc-3.01/../../../baseline/plc_3.0/hi_l/plik_lite/plik_lite_v22_TTTEEE.clik'
+Planck_highl_TTTEEE_lite.A_planck_prior_center = 1
+Planck_highl_TTTEEE_lite.A_planck_prior_variance = 0.0025
+
+
+#-----Likelihood-Planck_lowl_EE-----
+Planck_lowl_EE.path_clik = '/home/2/ag405984/Workplace/MontePython/planck/code/plc_3.0/plc-3.01/../../../baseline/plc_3.0/low_l/simall/simall_100x143_offlike5_EE_Aplanck_B.clik'
+
+
+#-----Likelihood-Planck_lowl_TT-----
+Planck_lowl_TT.path_clik = '/home/2/ag405984/Workplace/MontePython/planck/code/plc_3.0/plc-3.01/../../../baseline/plc_3.0/low_l/commander/commander_dx12_v3_2_29.clik'
+
+
+#-----Likelihood-Planck_lensing-----
+Planck_lensing.path_clik = '/home/2/ag405984/Workplace/MontePython/planck/code/plc_3.0/plc-3.01/../../../baseline/plc_3.0/lensing/smicadx12_Dec5_ftl_mv2_ndclpp_p_teb_consext8.clik_lensing'
+
+
+#-----Likelihood-bao_desi_all-----
+bao_desi_all.data_directory = '/home/2/ag405984/Workplace/MontePython/data'
+bao_desi_all.data_file = 'DESI_2025/desi_gaussian_bao_ALL_GCcomb_mean.txt'
+bao_desi_all.cov_file = 'DESI_2025/desi_gaussian_bao_ALL_GCcomb_cov.txt'
+
+
+#-----------Cosmological-arguments---------
+data.cosmo_arguments.update({'N_ncdm': 2, 'N_ur': 2.0308, 'accdm_q_log_share': 0.25, 'ncdm_fluid_approximation': 3, 'm_acc_in_GeV': 1000000000000, 'kappa_acc': 12.1, 'a_t_acc': 0.133, 'vary_Gamma_acc': 'yes', 'acc_de_sink': 'yes', 'gauge': 'synchronous', 'reionization_z_start_max': 80, 'evolver': 0, 'output': 'mPk, lCl, tCl, pCl dTk', 'P_k_max_1/Mpc': 1.0, 'connect_model': 'k12.1at0.133_m12_dmtot_ft_qs0p25_wl', 'z_max_pk': 1.585, 'non linear': 'halofit', 'lensing': 'yes', 'l_max_scalars': 2508})
+
+
+#--------Default-Configuration------
+data.path['root']	= '/home/2/ag405984/Workplace/MontePython'
+data.path['MontePython']	= '/home/2/ag405984/Workplace/MontePython/montepython'
+data.path['data']	= '/home/2/ag405984/Workplace/MontePython/data'
+data.path['cosmo']	= '/home/2/ag405984/Workplace/connect_public/mcmc_plugin'
+data.path['clik']	= '/home/2/ag405984/Workplace/MontePython/planck/code/plc_3.0/plc-3.01'

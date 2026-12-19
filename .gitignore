@@ -19,3 +19,12 @@ notebooks_test/*_cache.pkl
 notebooks_test/*.pkl
 __pycache__/
 .pytest_cache/
+
+# Generated outputs and local copies (2026-12-19 clean-up)
+run.log
+notebooks/*.pdf
+notebooks/*.png
+notebooks_test/*.png
+notebooks_test/figures/*.png
+notebooks_test/cluster_scripts/**/*__*.txt
+notebooks_test/cluster_scripts/**/jumping_factor.txt

@@ -1,0 +1,32 @@
+#!/bin/bash
+#PBS -l nodes=1:ppn=2,mem=4gb,walltime=03:00:00
+#PBS -j oe
+# One chunk of a submit.sh run: chi^2 at CHUNK posterior draws with the CONNECT emulator
+# (RUN/chi2_connect) and with CLASS (RUN/chi2_class). Environments as in prospect/validate.pbs.
+: "${RUN:?set via qsub -v RUN=<run folder>}"
+: "${CHUNK:?set via qsub -v CHUNK=<points per task>}"
+SCRIPT=$HOME/Workplace/class_accDM_refactor/notebooks_test/cluster_scripts/emulator_chi2_validation.py
+I=$PBS_ARRAYID
+echo "start $(date)  host $(hostname)  run $RUN  chunk $I"
+
+eval "$(/opt/anaconda3/bin/conda shell.bash hook)"
+source $HOME/Workplace/MontePython/planck/code/plc_3.0/plc-3.01/bin/clik_profile.sh
+export PYTHONPATH=$PYTHONPATH:$HOME/Workplace/MontePython:$HOME/Workplace/MontePython/montepython
+export PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cd $HOME/Workplace/MontePython || exit 1      # the evaluation script needs default.conf from here
+
+conda activate Connect_accDM
+OMP_NUM_THREADS=1 TF_NUM_INTRAOP_THREADS=1 TF_NUM_INTEROP_THREADS=1 \
+    python -u "$SCRIPT" evaluate --param "$RUN/connect.param" --points "$RUN/points.txt" \
+    --results-dir "$RUN/chi2_connect" --chunk-size "$CHUNK" --index "$I" \
+    || { echo "emulator evaluation failed"; exit 1; }
+
+# eftdes (pyfowl) adds 'non linear': 'halofit' but reads only pk_lin; the emulators are linear
+DROP=()
+grep -q "'eftdes'" "$RUN/class.param" && DROP=(--drop-cosmo-arg 'non linear')
+
+conda activate accDM
+OMP_NUM_THREADS=2 python -u "$SCRIPT" evaluate --param "$RUN/class.param" --points "$RUN/points.txt" \
+    --results-dir "$RUN/chi2_class" --chunk-size "$CHUNK" --index "$I" "${DROP[@]}" \
+    || { echo "CLASS evaluation failed"; exit 1; }
+echo "end $(date)"

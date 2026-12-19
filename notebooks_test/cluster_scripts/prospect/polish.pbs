@@ -1,0 +1,39 @@
+#!/bin/bash
+#PBS -N polish
+#PBS -l nodes=1:ppn=30,mem=40gb,walltime=04:00:00
+#PBS -j oe
+# Finish a PROSPECT profile in CLASS (polish_class.py): one CLASS minimisation per profile point,
+# started from the emulator best fit, plus restarts from perturbed starts at RESTARTS (convergence
+# check); then the CLASS-minimised profile and limits in polish/.
+#   qsub -N polish_m16.301 -v RUN=$HOME/Workplace/prospect/m16.301_planck_bao[,RESTARTS="0 6 11",OMP=2] polish.pbs
+P=$HOME/Workplace/prospect
+: "${RUN:?set via qsub -v RUN=<run folder>}"
+OMP=${OMP:-2}
+RESTARTS=${RESTARTS:-}
+MAXFEV=${MAXFEV:-300}
+SUBSET=${SUBSET:-all}                     # all, or cosmo (cosmological + A_planck; others fixed)
+DIR=polish; [ "$SUBSET" = all ] || DIR=polish_$SUBSET
+LOG10M=${LOG10M:-}                        # optional: another mass, from this run's points
+MASSARG=; [ -n "$LOG10M" ] && { MASSARG="--log10m $LOG10M"; DIR=${DIR}_m$LOG10M; }
+echo "start $(date)  host $(hostname)  run $RUN"
+[ -f "$RUN/validation/points.txt" ] || /opt/anaconda3/bin/python $P/validate.py prepare "$RUN" || exit 1
+N=$(grep -vc '^#' "$RUN/validation/points.txt")
+
+eval "$(/opt/anaconda3/bin/conda shell.bash hook)"
+conda activate accDM
+source $HOME/Workplace/MontePython/planck/code/plc_3.0/plc-3.01/bin/clik_profile.sh
+export PYTHONPATH=$PYTHONPATH:$HOME/Workplace/MontePython:$HOME/Workplace/MontePython/montepython
+export PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=$OMP
+cd $HOME/Workplace/MontePython || exit 1      # MontePython needs default.conf from here
+mkdir -p "$RUN/$DIR"
+
+{ seq 0 $((N - 1)) | sed 's/$/ 0/'; for i in $RESTARTS; do echo "$i 1"; done; } | \
+    xargs -P $((N + $(echo $RESTARTS | wc -w))) -L 1 sh -c \
+    'if [ "$1" = 1 ]; then extra="--perturb 1.0 --seed 7"; tag=_s7; else extra=""; tag=; fi
+     python -u '"$P"'/polish_class.py minimise "'"$RUN"'" $0 --maxfev '"$MAXFEV"' --subset '"$SUBSET"' '"$MASSARG"' $extra \
+         > "'"$RUN"'/'"$DIR"'/stdout_$0$tag.txt" 2>&1'
+
+[ -n "$LOG10M" ] && { echo "end $(date) (other mass: no compare)"; exit 0; }
+/opt/anaconda3/bin/python $P/polish_class.py compare "$RUN" --dir $DIR 2>&1 || \
+    { conda activate accDM; python $P/polish_class.py compare "$RUN" --dir $DIR; }
+echo "end $(date)"

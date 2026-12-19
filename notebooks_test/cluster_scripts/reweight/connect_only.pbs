@@ -1,0 +1,36 @@
+#!/bin/bash
+#PBS -l nodes=1:ppn=16,mem=32gb,walltime=02:00:00
+#PBS -j oe
+# Test another CONNECT model on a finished submit.sh run: chi^2 at the same draws with MODEL
+# (RUN/chi2_connect_<MODEL>), to set against the CLASS chi^2 already in RUN/chi2_class.
+#   qsub -N co_13 -o <RUN>/logs/ -v RUN=<run folder>,MODEL=<trained_models name>[,CHUNK=25] connect_only.pbs
+: "${RUN:?set via qsub -v RUN=<run folder>}"
+: "${MODEL:?set via qsub -v MODEL=<trained model name>}"
+CHUNK=${CHUNK:-25}
+SCRIPT=$HOME/Workplace/class_accDM_refactor/notebooks_test/cluster_scripts/emulator_chi2_validation.py
+OUT=$RUN/chi2_connect_$MODEL
+echo "start $(date)  host $(hostname)  run $RUN  model $MODEL"
+[ -d "$HOME/Workplace/connect_public/trained_models/$MODEL" ] || { echo "no trained model $MODEL"; exit 1; }
+
+# connect.param with every connect_model replaced
+sed -e "s/\('connect_model'\][[:space:]]*=[[:space:]]*'\)[^']*'/\1$MODEL'/" \
+    -e "s/\('connect_model':[[:space:]]*'\)[^']*'/\1$MODEL'/" "$RUN/connect.param" > "$RUN/connect_$MODEL.param"
+[ "$(grep -o "connect_model[^,}]*" "$RUN/connect_$MODEL.param" | grep -vc "$MODEL")" = 0 ] \
+    || { echo "connect_model not fully replaced"; exit 1; }
+
+eval "$(/opt/anaconda3/bin/conda shell.bash hook)"
+source $HOME/Workplace/MontePython/planck/code/plc_3.0/plc-3.01/bin/clik_profile.sh
+export PYTHONPATH=$PYTHONPATH:$HOME/Workplace/MontePython:$HOME/Workplace/MontePython/montepython
+export PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+export TF_NUM_INTRAOP_THREADS=1 TF_NUM_INTEROP_THREADS=1
+cd $HOME/Workplace/MontePython || exit 1
+conda activate Connect_accDM
+
+NPTS=$(grep -vc '^#' "$RUN/points.txt")
+NCHUNK=$(( (NPTS + CHUNK - 1) / CHUNK ))
+mkdir -p "$OUT/logs"
+seq 0 $((NCHUNK - 1)) | xargs -P 16 -I{} sh -c \
+    "python -u '$SCRIPT' evaluate --param '$RUN/connect_$MODEL.param' --points '$RUN/points.txt' \
+     --results-dir '$OUT' --chunk-size $CHUNK --index {} > '$OUT/logs/eval_{}.log' 2>&1"
+echo "chunks: $(ls $OUT | grep -c chi2_chunk) of $NCHUNK"
+echo "end $(date)"

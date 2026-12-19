@@ -1,0 +1,29 @@
+#!/bin/bash
+#PBS -N prof
+#PBS -l nodes=1:ppn=37,mem=48gb,walltime=00:50:00
+#PBS -j oe
+# PROSPECT f_tilde profile for one run folder made by setup_mass.py (submit_mass.sh does this):
+#   qsub -N prof_m15.301 -v RUN=$HOME/Workplace/prospect/m15.301_planck_bao prof.pbs
+# NP defaults to values x repetitions + 1 (37 for 12 x 3). PROSPECT never stops on its own
+# (max_iterations only sets the cooling rate), so it is stopped after RUN_MIN minutes and the
+# profile is then written by analyse_profile.py.
+P=$HOME/Workplace/prospect
+: "${RUN:?set via qsub -v RUN=<run folder>}"
+cd "$RUN" || exit 1
+eval "$(/opt/anaconda3/bin/conda shell.bash hook)"
+conda activate Connect_accDM
+source $HOME/Workplace/MontePython/planck/code/plc_3.0/plc-3.01/bin/clik_profile.sh
+export OMP_NUM_THREADS=1 TF_NUM_INTRAOP_THREADS=1 TF_NUM_INTEROP_THREADS=1 PYTHONUNBUFFERED=1
+YAML=${YAML:-$(ls m*.yaml | head -n 1)}
+OUT=$(sed -n 's/^ *dir: *"\(.*\)"/\1/p' "$YAML")
+# one rank per (value, repetition) plus the scheduler, read from the yaml
+NP=${NP:-$(python -c "import yaml; p = yaml.safe_load(open('$YAML'))['profile']; print(len(p['values']) * p['repetitions'] + 1)")}
+RUN_MIN=${RUN_MIN:-40}
+echo "start $(date)  host $(hostname)  run $RUN  yaml $YAML  out $OUT  np $NP  ${RUN_MIN} min"
+# Torque only returns stdout when the job ends; this file can be followed while it runs.
+LIVE="$RUN/prospect_$(basename "$OUT").log"
+echo "live log: $LIVE"
+timeout --signal=TERM --kill-after=60 "${RUN_MIN}m" mpirun -n "$NP" prospect "$YAML" > "$LIVE" 2>&1
+echo "prospect stopped (exit $?) $(date)"
+python "$P/analyse_profile.py" "$OUT"
+echo "end $(date)"

@@ -1,0 +1,64 @@
+#!/bin/bash
+#PBS -N accdm-chi2val
+#PBS -l nodes=1:ppn=4
+#PBS -l walltime=24:00:00
+#PBS -q batch
+#PBS -l mem=16gb
+#PBS -t 0-9
+#PBS -j oe
+
+# Torque/Maui array for emulator_chi2_validation.py `evaluate`.
+#
+# This is a SEPARATE template from submit_template.pbs because that one puts
+# --index/--cache-root before the generator's own args, and this script needs
+# its subcommand first (`evaluate ...`) with --index after it.
+#
+# Submit from the MontePython root (the param files' data.path entries are
+# absolute, so any cwd works, but keep the points file path consistent):
+#
+#   python .../emulator_chi2_validation.py evaluate \
+#       --param chains/fixed_masses/connect/11.5/log.param \
+#       --points points_11.5.txt --results-dir chi2_connect --list   # note chunk count N
+#
+#   qsub -t 0-$((N-1)) -v 'PARAM=chains/fixed_masses/connect/11.5/log.param,POINTS=points_11.5.txt,RESULTS=chi2_connect' \
+#        cluster_scripts/submit_chi2_validation.pbs
+#
+#   qsub -t 0-$((N-1)) -v 'PARAM=chains/fixed_masses/class_11.5_matched/log.param,POINTS=points_11.5.txt,RESULTS=chi2_class' \
+#        cluster_scripts/submit_chi2_validation.pbs
+#
+# The CONNECT array is minutes; the CLASS array is the expensive one (~45 s per
+# point at q=501, so ~40 min per 50-point chunk). Chunks that already exist are
+# skipped, so a resubmit after a walltime kill only redoes the missing ones.
+
+cd $PBS_O_WORKDIR
+
+eval "$(/opt/anaconda3/bin/conda shell.bash hook)"
+conda activate accDM
+
+: "${PARAM:?set via qsub -v PARAM=<path to log.param>}"
+: "${POINTS:?set via qsub -v POINTS=<points file>}"
+: "${RESULTS:?set via qsub -v RESULTS=<results directory>}"
+: "${SCRIPT:=cluster_scripts/emulator_chi2_validation.py}"
+: "${CHUNK_SIZE:=50}"
+
+export PYTHONUNBUFFERED=1
+export OMP_NUM_THREADS=4
+export OPENBLAS_NUM_THREADS=4
+export MKL_NUM_THREADS=4
+export NUMEXPR_NUM_THREADS=4
+
+echo "Python version: $(python --version)"
+echo "Running on host: $(hostname)"
+echo "Param file:      $PARAM"
+echo "Points file:     $POINTS"
+echo "Results dir:     $RESULTS"
+echo "Chunk index:     $PBS_ARRAYID"
+
+python -u "$SCRIPT" evaluate \
+    --param "$PARAM" \
+    --points "$POINTS" \
+    --results-dir "$RESULTS" \
+    --chunk-size "$CHUNK_SIZE" \
+    --index "$PBS_ARRAYID"
+
+echo "Job finished."
